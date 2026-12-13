@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useRef, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { ArrowDown, ArrowUp, ChevronLeft, ChevronRight, Inbox, Search, X } from 'lucide-react';
 
 export function PageHeader({ title, subtitle, actions }) {
@@ -119,7 +120,7 @@ export function Modal({ title, onClose, children, footer, size = 'md' }) {
     };
   }, [onClose]);
 
-  return (
+  return createPortal(
     <div className="modal-overlay adm-overlay" onMouseDown={(e) => e.target === e.currentTarget && onClose()}>
       <div
         ref={ref}
@@ -136,7 +137,8 @@ export function Modal({ title, onClose, children, footer, size = 'md' }) {
         </div>
         {footer && <div className="adm-modal__footer">{footer}</div>}
       </div>
-    </div>
+    </div>,
+    document.body
   );
 }
 

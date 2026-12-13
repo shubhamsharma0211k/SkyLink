@@ -78,7 +78,7 @@ export default function BookingsPage() {
           message={`Booking ${del.pnr} will be removed${del.status === 'Confirmed' ? ' and its seats released' : ''}. This can't be undone.`}
           confirmLabel="Delete"
           onCancel={() => setDel(null)}
-          onConfirm={() => { const r = app.adminDeleteBooking(del.id); app.notify(r.ok ? 'Booking deleted.' : r.message, r.ok ? 'ok' : 'error'); setDel(null); }}
+          onConfirm={async () => { const r = await app.adminDeleteBooking(del.id); app.notify(r.ok ? 'Booking deleted.' : r.message, r.ok ? 'ok' : 'error'); setDel(null); }}
         />
       )}
     </>
@@ -92,8 +92,8 @@ function EditModal({ booking, flight, onClose }) {
   const [status, setStatus] = useState(booking.status);
   const [error, setError] = useState('');
 
-  function save() {
-    const r = app.adminUpdateBooking(booking.id, { status, contact: { email, phone } });
+  async function save() {
+    const r = await app.adminUpdateBooking(booking.id, { status, contact: { email, phone } });
     if (!r.ok) return setError(r.message);
     app.notify('Booking updated.');
     onClose();

@@ -39,12 +39,19 @@ export default function ReportsPage() {
       routes[k].bookings += 1; routes[k].revenue += b.amount;
     });
 
+    const totalPoints = users.reduce((s, u) => s + (u.loyaltyPoints || 0), 0);
+    const allVouchers = users.flatMap((u) => u.vouchers || []);
+    const activeVouchers = allVouchers.filter((v) => !v.used).length;
+    const usedVouchers = allVouchers.filter((v) => v.used).length;
+    const voucherDiscounts = confirmed.reduce((s, b) => s + (b.discountApplied || 0), 0);
+
     return {
       total: inRange.length, revenue, refunds,
       avg: confirmed.length ? revenue / confirmed.length : 0,
       cancelRate: inRange.length ? (cancelled.length / inRange.length) * 100 : 0,
       economy: confirmed.filter((b) => b.cls === 'Economy').length,
       business: confirmed.filter((b) => b.cls === 'Business').length,
+      totalPoints, activeVouchers, usedVouchers, voucherDiscounts,
       months, topRoutes: Object.values(routes),
     };
   }, [bookings, flights, users, range]);
@@ -85,6 +92,13 @@ export default function ReportsPage() {
         <StatCard label="Revenue" value={formatINR(r.revenue)} icon={null} />
         <StatCard label="Avg. booking value" value={formatINR(r.avg)} icon={null} />
         <StatCard label="Cancellation rate" value={`${r.cancelRate.toFixed(1)}%`} hint={`${formatINR(r.refunds)} refunded`} icon={null} />
+      </div>
+
+      <div className="adm-stats" style={{ marginTop: '14px' }}>
+        <StatCard label="Total loyalty points" value={r.totalPoints.toLocaleString()} hint="across all accounts" icon={null} />
+        <StatCard label="Active vouchers" value={r.activeVouchers} hint="ready for checkout" icon={null} />
+        <StatCard label="Redeemed vouchers" value={r.usedVouchers} hint="used on bookings" icon={null} />
+        <StatCard label="Voucher discounts" value={formatINR(r.voucherDiscounts)} hint="in selected period" icon={null} />
       </div>
 
       <div className="adm-grid-main">

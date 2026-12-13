@@ -1,9 +1,9 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Plus, Trash2 } from 'lucide-react';
+import { Clock, Download, Pencil, Plus, Trash2, Users } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatINR, formatDate, toDateInput, addDays } from '../../lib/utils';
-import { goAdmin } from '../../lib/admin';
-import { Card, ConfirmDialog, DataTable, Field, Modal, PageHeader, Pill, SearchBox } from '../ui';
+import { downloadCSV, fullName, goAdmin } from '../../lib/admin';
+import { Card, ConfirmDialog, DataTable, Field, Modal, PageHeader, Pill, SearchBox, Select } from '../ui';
 
 const blank = () => ({ flightNo: '', from: '', to: '', departDate: toDateInput(addDays(new Date(), 7)), departTime: '09:00', arriveTime: '12:00', duration: '', economyPrice: '', businessPrice: '' });
 
@@ -13,6 +13,8 @@ export default function FlightsPage({ mode }) {
   const [q, setQ] = useState('');
   const [date, setDate] = useState('');
   const [form, setForm] = useState(null); // { id?, data }
+  const [statusFlight, setStatusFlight] = useState(null);
+  const [manifestFlight, setManifestFlight] = useState(null);
   const [del, setDel] = useState(null);
 
   // /admin/flights/new (used by the Overview quick action) opens the create form.
@@ -36,7 +38,16 @@ export default function FlightsPage({ mode }) {
   }, [flights, q, date]);
 
   const columns = [
-    { key: 'flightNo', label: 'Flight', sortable: true, render: (f) => <b>{f.flightNo}</b> },
+    { key: 'flightNo', label: 'Flight', sortable: true, render: (f) => {
+      const st = f.status || (f.delayed ? 'Delayed' : 'On Time');
+      const tone = st === 'Cancelled' ? 'danger' : st === 'Delayed' ? 'warn' : st === 'Boarding' ? 'info' : 'ok';
+      return (
+        <div style={{ display: 'flex', alignItems: 'center', gap: '6px', flexWrap: 'wrap' }}>
+          <b>{f.flightNo}</b>
+          <Pill tone={tone}>{st === 'Delayed' ? `Delayed +${f.delayMinutes || 60}m` : st}</Pill>
+        </div>
+      );
+    } },
     { key: 'route', label: 'Route', sortable: true, sortValue: (f) => `${f.from}${f.to}`, render: (f) => (<div className="adm-cell-user"><b>{f.from} → {f.to}</b><small>{f.fromCity} to {f.toCity}</small></div>) },
     { key: 'departDate', label: 'Departs', sortable: true, render: (f) => `${formatDate(f.departDate)} · ${f.departTime}` },
     { key: 'economyPrice', label: 'Economy', sortable: true, render: (f) => formatINR(f.economyPrice) },
@@ -45,6 +56,8 @@ export default function FlightsPage({ mode }) {
     {
       key: 'actions', label: 'Actions', render: (f) => (
         <div className="adm-actions">
+          <button className="adm-icon-btn" onClick={() => setManifestFlight(f)} aria-label={`Manifest ${f.flightNo}`} title="Passenger manifest"><Users size={15} /></button>
+          <button className="adm-icon-btn" onClick={() => setStatusFlight(f)} aria-label={`Status ${f.flightNo}`} title="Flight status / delay"><Clock size={15} /></button>
           <button className="adm-icon-btn" onClick={() => setForm({ id: f.id, data: { ...f } })} aria-label={`Edit ${f.flightNo}`} title="Edit"><Pencil size={15} /></button>
           <button className="adm-icon-btn adm-icon-btn--danger" onClick={() => setDel(f)} aria-label={`Delete ${f.flightNo}`} title="Delete"><Trash2 size={15} /></button>
         </div>
@@ -69,6 +82,8 @@ export default function FlightsPage({ mode }) {
       </Card>
 
       {form && <FlightForm initial={form} onClose={() => setForm(null)} />}
+      {statusFlight && <FlightStatusModal flight={statusFlight} onClose={() => setStatusFlight(null)} />}
+      {manifestFlight && <ManifestModal flight={manifestFlight} onClose={() => setManifestFlight(null)} />}
       {del && (
         <ConfirmDialog
           danger
@@ -76,7 +91,7 @@ export default function FlightsPage({ mode }) {
           message={`${del.flightNo} (${del.from} → ${del.to}, ${formatDate(del.departDate)}) will be removed. Flights with confirmed bookings can't be deleted.`}
           confirmLabel="Delete"
           onCancel={() => setDel(null)}
-          onConfirm={() => { const r = app.adminDeleteFlight(del.id); app.notify(r.ok ? 'Flight deleted.' : r.message, r.ok ? 'ok' : 'error'); setDel(null); }}
+          onConfirm={async () => { const r = await app.adminDeleteFlight(del.id); app.notify(r.ok ? 'Flight deleted.' : r.message, r.ok ? 'ok' : 'error'); setDel(null); }}
         />
       )}
     </>
@@ -89,9 +104,9 @@ function FlightForm({ initial, onClose }) {
   const [error, setError] = useState('');
   const set = (k) => (e) => setD((x) => ({ ...x, [k]: e.target.value }));
 
-  function save(e) {
+  async function save(e) {
     e.preventDefault();
-    const r = app.adminSaveFlight(d, initial.id);
+    const r = await app.adminSaveFlight(d, initial.id);
     if (!r.ok) return setError(r.message);
     app.notify(initial.id ? 'Flight updated.' : 'Flight created.');
     onClose();
@@ -119,6 +134,163 @@ function FlightForm({ initial, onClose }) {
         {error && <div className="form-error" role="alert">{error}</div>}
         <button type="submit" hidden />
       </form>
+    </Modal>
+  );
+}
+
+function FlightStatusModal({ flight, onClose }) {
+  const app = useApp();
+  const [status, setStatus] = useState(flight.status || (flight.delayed ? 'Delayed' : 'On Time'));
+  const [minutes, setMinutes] = useState(flight.delayMinutes || 60);
+  const [reason, setReason] = useState(flight.delayReason || 'Operational delay');
+
+  async function submit(e) {
+    e.preventDefault();
+    const r = await app.adminSetFlightStatus(flight.id, { status, delayMinutes: minutes, delayReason: reason });
+    if (!r.ok) {
+      app.notify(r.message, 'error');
+      return;
+    }
+    if (status === 'Delayed') {
+      app.notify(`Flight ${flight.flightNo} marked Delayed. +100 pts awarded to ${r.rewardedCount} registered passenger(s).`);
+    } else if (status === 'Cancelled') {
+      app.notify(`Flight ${flight.flightNo} cancelled. ${r.cancelledCount} booking(s) refunded 100%.`);
+    } else {
+      app.notify(`Flight ${flight.flightNo} status updated to ${status}.`);
+    }
+    onClose();
+  }
+
+  return (
+    <Modal
+      title={`${flight.flightNo} · Flight Status`}
+      onClose={onClose}
+      footer={(
+        <>
+          <button className="adm-btn" onClick={onClose}>Cancel</button>
+          <button className="adm-btn adm-btn--primary" onClick={submit}>Update Status</button>
+        </>
+      )}
+    >
+      <form onSubmit={submit} noValidate>
+        <p className="adm-muted" style={{ marginBottom: '12px' }}>
+          {flight.from} → {flight.to} · {formatDate(flight.departDate)} {flight.departTime}
+        </p>
+        <Field label="Flight Status">
+          <Select
+            label="Flight Status"
+            value={status}
+            onChange={setStatus}
+            options={[
+              { value: 'On Time', label: 'On Time' },
+              { value: 'Boarding', label: 'Boarding' },
+              { value: 'Delayed', label: 'Delayed (+100 free pts to passengers)' },
+              { value: 'Cancelled', label: 'Cancelled (100% refund & return points)' },
+            ]}
+          />
+        </Field>
+        {status === 'Delayed' && (
+          <div className="adm-grid-2" style={{ marginTop: '12px' }}>
+            <Field label="Delay (minutes)">
+              <input className="field-input" type="number" min="15" max="1440" value={minutes} onChange={(e) => setMinutes(e.target.value)} />
+            </Field>
+            <Field label="Reason">
+              <input className="field-input" value={reason} onChange={(e) => setReason(e.target.value)} placeholder="Weather / Operational delay" />
+            </Field>
+          </div>
+        )}
+        {status === 'Cancelled' && (
+          <p className="adm-note" style={{ marginTop: '12px' }}>
+            Cancelling this flight will automatically cancel all confirmed bookings, refund 100%, release seats, and return points/vouchers.
+          </p>
+        )}
+        <button type="submit" hidden />
+      </form>
+    </Modal>
+  );
+}
+
+function ManifestModal({ flight, onClose }) {
+  const app = useApp();
+  const usersById = useMemo(() => Object.fromEntries(app.users.map((u) => [u.id, u])), [app.users]);
+  const confirmed = useMemo(
+    () => app.bookings.filter((b) => b.flightId === flight.id && b.status === 'Confirmed'),
+    [app.bookings, flight.id]
+  );
+
+  function exportManifest() {
+    downloadCSV(
+      `manifest-${flight.flightNo.replace(/\s+/g, '')}-${flight.departDate}.csv`,
+      ['PNR', 'Class', 'Seats', 'Passengers', 'Member ID', 'Passport / ID', 'Meal Preference', 'Contact Email', 'Contact Phone'],
+      confirmed.map((b) => {
+        const u = b.userId ? usersById[b.userId] : null;
+        const tp = u?.travelProfile || {};
+        return [
+          b.pnr,
+          b.cls,
+          b.seats.join(', '),
+          (b.passengers || []).map((p) => `${p.name} (${p.age})`).join('; '),
+          u?.memberId || 'Guest',
+          tp.passportNumber || '—',
+          tp.mealPreference || 'Standard',
+          b.contact?.email || '',
+          b.contact?.phone || '',
+        ];
+      })
+    );
+  }
+
+  return (
+    <Modal
+      title={`Passenger Manifest · ${flight.flightNo}`}
+      size="lg"
+      onClose={onClose}
+      footer={(
+        <>
+          {confirmed.length > 0 && (
+            <button className="adm-btn" onClick={exportManifest}><Download size={14} /> Export Manifest CSV</button>
+          )}
+          <button className="adm-btn adm-btn--primary" onClick={onClose}>Close</button>
+        </>
+      )}
+    >
+      <p className="adm-muted" style={{ marginBottom: '12px' }}>
+        {flight.from} → {flight.to} · {formatDate(flight.departDate)} {flight.departTime} · <b>{flight.seatsBooked.length}/32</b> seats booked ({confirmed.length} confirmed booking{confirmed.length === 1 ? '' : 's'})
+      </p>
+      {confirmed.length === 0 ? (
+        <p className="adm-muted">No confirmed passengers on this flight yet.</p>
+      ) : (
+        <div className="adm-table-wrap">
+          <table className="adm-table">
+            <thead>
+              <tr>
+                <th>PNR</th>
+                <th>Passengers</th>
+                <th>Seats</th>
+                <th>Member / Passport</th>
+                <th>Meal</th>
+                <th>Contact</th>
+              </tr>
+            </thead>
+            <tbody>
+              {confirmed.map((b) => {
+                const u = b.userId ? usersById[b.userId] : null;
+                const tp = u?.travelProfile || {};
+                return (
+                  <tr key={b.id}>
+                    <td><b>{b.pnr}</b><br /><small>{b.cls}</small></td>
+                    <td>{(b.passengers || []).map((p) => `${p.name} (${p.age})`).join(', ')}</td>
+                    <td><Pill tone="info">{b.seats.join(', ')}</Pill></td>
+                    <td>{u ? fullName(u) : 'Guest'}<br /><small>{u?.memberId || '—'} · {tp.passportNumber || 'No ID'}</small></td>
+                    <td>{tp.mealPreference || 'Standard'}</td>
+                    <td>{b.contact?.email}<br /><small>{b.contact?.phone}</small></td>
+                  </tr>
+                );
+              })}
+            </tbody>
+          </table>
+        </div>
+      )}
     </Modal>
   );
 }

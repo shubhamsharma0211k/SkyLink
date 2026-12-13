@@ -45,10 +45,10 @@ function AdminGate() {
   const [error, setError] = useState('');
   const set = (k) => (e) => setForm((f) => ({ ...f, [k]: e.target.value }));
 
-  function submit(e) {
+  async function submit(e) {
     e.preventDefault();
     setError('');
-    const res = setup ? app.setupSuperAdmin(form) : app.login(form.email, form.password);
+    const res = setup ? await app.setupSuperAdmin(form) : await app.login(form.email, form.password);
     if (!res.ok) setError(res.message);
   }
 
@@ -56,11 +56,11 @@ function AdminGate() {
     <div className="adm-auth">
       <form className="glass adm-auth__card anim-pop-in" onSubmit={submit} noValidate>
         <div className="adm-auth__brand"><Plane size={18} className="icon-ice" /> SkyLink <span>Admin</span></div>
-        <h1 className="adm-auth__title">{setup ? 'Create the Super Admin account' : 'Admin sign in'}</h1>
+        <h1 className="adm-auth__title">{setup ? 'Create the Super Admin account' : 'Admin & Super Admin Login'}</h1>
         <p className="adm-auth__sub">
           {setup
             ? 'No administrator exists yet. This one-time setup creates the first Super Admin.'
-            : 'Sign in with an administrator account to continue.'}
+            : 'Sign in with your Super Admin or administrator credentials to continue.'}
         </p>
 
         {setup && (
@@ -69,8 +69,8 @@ function AdminGate() {
             <Field label="Last name"><input className="field-input" value={form.lastName} onChange={set('lastName')} autoComplete="family-name" /></Field>
           </div>
         )}
-        <Field label="Email">
-          <input className="field-input" type="email" value={form.email} onChange={set('email')} autoComplete="username" />
+        <Field label="Email or Username">
+          <input className="field-input" type="text" value={form.email} onChange={set('email')} autoComplete="username" />
         </Field>
         <Field label="Password" hint={setup ? '8+ characters with an uppercase letter, a number and a special character.' : undefined}>
           <div className="password-field">

@@ -2,12 +2,25 @@
 
 A cinematic, Apple-inspired redesign of the SkyLink airline booking site, built with **plain React + Vite + hand-written CSS** (no Tailwind, no Framer Motion, no other UI/animation frameworks). Core booking functionality (search, seat selection, checkout, sign in/up, PNR lookup/cancellation) is preserved. An Admin Dashboard has since been added back (see below).
 
+## Route map (Leaflet + OpenStreetMap, 100% free)
+A dedicated **Map section** (`#map`, nav link "Map", `src/components/MapSection.jsx`) sits between Destinations and Weather. Search a destination (airport/city autocomplete, or press Enter to look up any other place) and it is drawn on the map with a flight arc from your departure city (default Delhi, editable, swap button), plus the **estimated flight time**, distance and time-zone difference.
+
+**It is connected to the rest of the site** (shared state in `src/lib/routeStore.js`):
+- In the **flight search**, as soon as From and To are two different cities, a strip appears under the search card with the estimated flight time and distance and a "View on map" link. The map section follows those cities automatically.
+- In a **destination popup**, "View on map" scrolls to the map section with that city selected.
+
+- **Map:** [Leaflet](https://leafletjs.com/) + OpenStreetMap tiles. No account, no API key, no billing. Keep the on-map attribution (required by OSM). Fine for normal traffic; very heavy traffic should use another tile provider ([tile policy](https://operations.osmfoundation.org/policies/tiles/)).
+- **Other places:** anything not in the airport list is found with OpenStreetMap Nominatim (also keyless, one request per search).
+- **Flight time:** an estimate, `30 min + distance / 850 km/h` (`src/lib/geo.js`), shown as non-stop. Edit the constants there to tune it.
+- **Needs internet** for tiles and place search. Leaflet loads in its own chunk, separate from the main bundle.
+- Sections are now numbered 01-06 (Destinations 02, Route map 03, Weather 04, SkyLink Way 05, Help 06).
+
 ## Trust & polish + Weather (added)
 - **Weather section** (`#weather`, `src/components/WeatherSection.jsx`, `src/lib/weather.js`): live conditions and a 7-day outlook for the six featured cities plus every city in the airport list, °C/°F toggle, packing tip, loading skeletons and an error/retry state. Data comes from [Open-Meteo](https://open-meteo.com/) (free, no API key) straight from the browser, so it needs an internet connection.
 - **Information pages** (hash routes): `#/terms`, `#/privacy`, `#/refunds`, `#/contact`. The refund page and FAQ read the live cancellation fee/cutoff from Admin → Settings. Legal text is template wording: have it reviewed before real use.
 - **Contact form** saves messages locally; admins read and resolve them in **Admin → Messages** (new `messages.manage` permission).
 - **FAQ section**, **404 page**, **error boundary** (friendly fallback instead of a blank screen), **skip link + `<main>` landmark + visible focus rings**, and SEO basics in `index.html` (description, Open Graph, favicon).
-- Site sections are now numbered 01-05 (Weather is 03, SkyLink Way 04, Help 05).
+- Site sections are now numbered 01-05 (see the Route map note above for the current numbering).
 
 ## Admin Dashboard (added)
 Open it at `#/admin` (e.g. `http://localhost:5173/#/admin`) or via **Account → Admin Dashboard** once signed in as an admin.
@@ -55,3 +68,8 @@ npm run preview
 
 ## Demo accounts
 - Accounts are created via the **Register** tab and stored in your browser's local storage (this is a front-end demo with no backend).
+
+## Language selector (English / हिन्दी)
+- The site opens in English; the **EN | हिं** toggle in the header (also on the info pages and mobile menu) switches language, and the choice is remembered (`skylink_lang` in localStorage).
+- Everything is translated except the brand name "SkyLink". Code: `src/i18n.jsx` (provider, `useT()`, picker, toggle) and `src/locales/hi.js` (dictionary keyed by the English string; `{0}` placeholders). To add or change a Hindi string, edit `hi.js`; a missing key simply falls back to English.
+- The Admin Dashboard (`#/admin`) is staff-only and stays in English.

@@ -31,6 +31,12 @@ export default function Overview() {
       if (b.status === 'Confirmed') days[i].revenue += b.amount;
     });
 
+    const totalPoints = users.reduce((s, u) => s + (u.loyaltyPoints || 0), 0);
+    const allVouchers = users.flatMap((u) => u.vouchers || []);
+    const activeVouchers = allVouchers.filter((v) => !v.used).length;
+    const usedVouchers = allVouchers.filter((v) => v.used).length;
+    const voucherDiscounts = confirmed.reduce((s, b) => s + (b.discountApplied || 0), 0);
+
     return {
       totalUsers: users.length,
       active: users.filter((u) => u.status !== 'inactive').length,
@@ -39,6 +45,7 @@ export default function Overview() {
       confirmed: confirmed.length,
       cancelled: cancelled.length,
       revenue: confirmed.reduce((s, b) => s + b.amount, 0),
+      totalPoints, activeVouchers, usedVouchers, voucherDiscounts,
       rev30: revenueIn(now - 30 * DAY, now + DAY),
       revPrev30: revenueIn(now - 60 * DAY, now - 30 * DAY),
       book30: countIn(now - 30 * DAY, now + DAY),
@@ -117,6 +124,15 @@ export default function Overview() {
           </div>
         </Card>
       </div>
+
+      <Card title="Loyalty & vouchers summary" className="adm-gap">
+        <div className="adm-stats">
+          <StatCard label="Total points held" value={m.totalPoints.toLocaleString()} hint="across users" icon={null} />
+          <StatCard label="Active vouchers" value={m.activeVouchers} hint="unredeemed" icon={null} />
+          <StatCard label="Redeemed vouchers" value={m.usedVouchers} hint="used at checkout" icon={null} />
+          <StatCard label="Total discounts" value={formatINR(m.voucherDiscounts)} hint="voucher savings" icon={null} />
+        </div>
+      </Card>
 
       <Card title="Recent activity">
         {feed.length ? (

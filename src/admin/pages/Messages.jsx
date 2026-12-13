@@ -17,7 +17,10 @@ export default function MessagesPage() {
     return messages.filter((m) => (status === 'all' || m.status === status) && (!n || `${m.ref} ${m.name} ${m.email} ${m.topic} ${m.message}`.toLowerCase().includes(n)));
   }, [messages, q, status]);
 
-  const result = (r, ok) => app.notify(r.ok ? ok : r.message, r.ok ? 'ok' : 'error');
+  const result = async (p, ok) => {
+    const r = await p;
+    app.notify(r.ok ? ok : r.message, r.ok ? 'ok' : 'error');
+  };
   const open = openId ? messages.find((m) => m.id === openId) : null;
   const newCount = messages.filter((m) => m.status === 'new').length;
 
@@ -57,7 +60,12 @@ export default function MessagesPage() {
           onClose={() => setOpenId(null)}
           footer={(
             <>
-              <a className="adm-btn" href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.topic} (${open.ref})`)}`}>Reply by email</a>
+              <a
+                className="adm-btn"
+                href={`mailto:${open.email}?subject=${encodeURIComponent(`Re: ${open.topic} (${open.ref})`)}&body=${encodeURIComponent(`\n\n--- Original Message (${open.ref}) ---\nFrom: ${open.name} <${open.email}>\n${open.message}`)}`}
+              >
+                Reply by email
+              </a>
               <button className="adm-btn adm-btn--primary" onClick={() => { result(app.adminSetMessageStatus(open.id, open.status === 'new' ? 'resolved' : 'new'), 'Message updated.'); }}>
                 {open.status === 'new' ? 'Mark resolved' : 'Reopen'}
               </button>

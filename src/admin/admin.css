@@ -166,6 +166,15 @@
 
 /* ---------- modal additions ---------- */
 .adm-overlay { z-index: 200; }
+.adm-modal:focus, .adm-modal:focus-visible { outline: none; }
+.glass.adm-modal--sm, .glass.adm-modal--md, .glass.adm-modal--lg {
+  background: #0d131d;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  max-height: 88vh;
+  overflow-y: auto;
+}
 .adm-modal--sm { max-width: 440px; } .adm-modal--md { max-width: 560px; } .adm-modal--lg { max-width: 720px; }
 .adm-modal__footer { display: flex; justify-content: flex-end; gap: 8px; padding: 0 28px 24px; }
 .adm-profile-head { display: flex; gap: 8px; margin: 10px 0 4px; }

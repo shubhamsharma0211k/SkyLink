@@ -3,7 +3,7 @@ import { Eye, Trash2, UserCheck, UserX } from 'lucide-react';
 import { useApp } from '../../context/AppContext';
 import { formatINR } from '../../lib/utils';
 import { ROLES, ROLE_LABEL, can, dayKey, fmtDay, fmtDateTime, fullName } from '../../lib/admin';
-import { Card, ConfirmDialog, DataTable, Modal, PageHeader, Pill, SearchBox, Select } from '../ui';
+import { Card, ConfirmDialog, DataTable, Field, Modal, PageHeader, Pill, SearchBox, Select } from '../ui';
 
 const roleTone = { superadmin: 'accent', admin: 'info', user: 'neutral' };
 
@@ -40,7 +40,8 @@ export default function UsersPage() {
     });
   }, [users, q, role, status, from, to]);
 
-  function result(res, okMsg) {
+  async function result(resPromise, okMsg) {
+    const res = await resPromise;
     app.notify(res.ok ? okMsg : res.message, res.ok ? 'ok' : 'error');
   }
 
@@ -130,10 +131,16 @@ export default function UsersPage() {
 
 function ProfileModal({ user, bookings, activity, canRole, onRole, onClose }) {
   const spent = bookings.filter((b) => b.status === 'Confirmed').reduce((s, b) => s + b.amount, 0);
+  const tp = user.travelProfile || {};
+  const vouchers = Array.isArray(user.vouchers) ? user.vouchers : [];
   const detail = [
     ['Email', user.email], ['Phone', user.phone || '—'], ['Date of birth', user.dob ? fmtDay(user.dob) : '—'],
-    ['Registered', fmtDateTime(user.createdAt)], ['Last login', fmtDateTime(user.lastLoginAt)], ['Total spent', formatINR(spent)],
+    ['Member ID', user.memberId || '—'], ['Loyalty points', `${(user.loyaltyPoints || 0).toLocaleString()} pts`], ['Total spent', formatINR(spent)],
+    ['Passport / ID', tp.passportNumber || '—'], ['Nationality', tp.nationality || '—'], ['Passport expiry', tp.passportExpiry ? fmtDay(tp.passportExpiry) : '—'],
+    ['Meal preference', tp.mealPreference || 'Standard'],
+    ['Registered', fmtDateTime(user.createdAt)], ['Last login', fmtDateTime(user.lastLoginAt)],
   ];
+
   return (
     <Modal title={fullName(user)} size="lg" onClose={onClose}>
       <div className="adm-profile-head">
@@ -149,6 +156,12 @@ function ProfileModal({ user, bookings, activity, canRole, onRole, onClose }) {
           <Select label="Change role" value={user.role} onChange={onRole} options={ROLES.map((r) => ({ value: r, label: ROLE_LABEL[r] }))} />
         </div>
       )}
+      <h3 className="adm-subhead">Vouchers ({vouchers.length})</h3>
+      {vouchers.length ? (
+        <ul className="adm-mini-list">
+          {vouchers.map((v) => (<li key={v.id}><b>{v.code}</b><span>{v.title} · up to {formatINR(v.maxAmount)}</span><Pill tone={v.used ? 'neutral' : 'ok'}>{v.used ? 'Used' : 'Available'}</Pill></li>))}
+        </ul>
+      ) : <p className="adm-muted">No vouchers claimed or issued.</p>}
       <h3 className="adm-subhead">Bookings ({bookings.length})</h3>
       {bookings.length ? (
         <ul className="adm-mini-list">
